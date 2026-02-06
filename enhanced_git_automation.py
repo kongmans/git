@@ -27,18 +27,24 @@ class EnhancedGitAutomationGUI:
         self.selected_folder = tk.StringVar()
         self.folder_history = []
         
+        # Platform selection
+        self.platform_var = tk.StringVar(value="GitHub")
+        self.repo_name_var = tk.StringVar()
+        
         # Git configuration
         self.git_config = {
             'username': '',
             'email': '',
             'token': '',
             'remote_url': '',
-            'remote_name': 'origin'
+            'remote_name': 'origin',
+            'platform': 'GitHub'
         }
         
         self.setup_ui()
         self.load_config()
         self.auto_detect_current_folder()
+        self.update_current_config_display()
         
     def setup_ui(self):
         # Main container with notebook for tabs
@@ -54,9 +60,8 @@ class EnhancedGitAutomationGUI:
         main_container.rowconfigure(0, weight=1)
         
         # Create tabs
+        self.create_config_tab()
         self.create_main_tab()
-        self.create_folder_tab()
-        self.create_init_tab()
         self.create_restore_tab()
         
         # Status bar at bottom
@@ -65,10 +70,122 @@ class EnhancedGitAutomationGUI:
         # Auto mode flag
         self.auto_mode_running = False
         
+    def create_config_tab(self):
+        """Configuration tab - centralized settings"""
+        config_tab = ttk.Frame(self.notebook)
+        self.notebook.add(config_tab, text="⚙️ Configuration")
+        
+        # Working Directory Section
+        dir_frame = ttk.LabelFrame(config_tab, text="Working Directory", padding="10")
+        dir_frame.grid(row=0, column=0, sticky="ew", pady=5, padx=10)
+        
+        ttk.Entry(dir_frame, textvariable=self.selected_folder, width=70).grid(row=0, column=0, sticky="ew", padx=5, pady=5)
+        ttk.Button(dir_frame, text="Browse", command=self.browse_folder).grid(row=0, column=1, padx=5)
+        ttk.Button(dir_frame, text="Open in Explorer", command=self.open_in_explorer).grid(row=0, column=2, padx=5)
+        
+        dir_frame.columnconfigure(0, weight=1)
+        
+        # Platform Selection
+        platform_frame = ttk.LabelFrame(config_tab, text="Platform Selection", padding="10")
+        platform_frame.grid(row=1, column=0, sticky="ew", pady=5, padx=10)
+        
+        platform_inner = ttk.Frame(platform_frame)
+        platform_inner.pack(fill=tk.X)
+        
+        ttk.Label(platform_inner, text="Platform:", font=("Arial", 10, "bold")).pack(side=tk.LEFT, padx=5)
+        platform_combo = ttk.Combobox(platform_inner, textvariable=self.platform_var, 
+                                     values=["GitHub", "Gitee"], width=20, state="readonly",
+                                     font=("Arial", 10))
+        platform_combo.pack(side=tk.LEFT, padx=5)
+        platform_combo.bind('<<ComboboxSelected>>', self.on_platform_change)
+        
+        ttk.Label(platform_inner, text="Repository:", font=("Arial", 10, "bold")).pack(side=tk.LEFT, padx=(20, 5))
+        self.repo_entry = ttk.Entry(platform_inner, textvariable=self.repo_name_var, width=30, font=("Arial", 10))
+        self.repo_entry.pack(side=tk.LEFT, padx=5)
+        
+        # User Settings
+        user_frame = ttk.LabelFrame(config_tab, text="User Settings", padding="10")
+        user_frame.grid(row=2, column=0, sticky="ew", pady=5, padx=10)
+        
+        # Username
+        row1 = ttk.Frame(user_frame)
+        row1.pack(fill=tk.X, pady=5)
+        ttk.Label(row1, text="Username:", width=12, font=("Arial", 10)).pack(side=tk.LEFT, padx=5)
+        self.username_entry = ttk.Entry(row1, width=30, font=("Arial", 10))
+        self.username_entry.pack(side=tk.LEFT, padx=5)
+        
+        ttk.Label(row1, text="Email:", width=10, font=("Arial", 10)).pack(side=tk.LEFT, padx=(20, 5))
+        self.email_entry = ttk.Entry(row1, width=35, font=("Arial", 10))
+        self.email_entry.pack(side=tk.LEFT, padx=5)
+        
+        # Token
+        row2 = ttk.Frame(user_frame)
+        row2.pack(fill=tk.X, pady=5)
+        ttk.Label(row2, text="Token:", width=12, font=("Arial", 10)).pack(side=tk.LEFT, padx=5)
+        self.token_entry = ttk.Entry(row2, width=50, show="*", font=("Arial", 10))
+        self.token_entry.pack(side=tk.LEFT, padx=5)
+        
+        ttk.Button(row2, text="Show/Hide", command=self.toggle_token, width=12).pack(side=tk.LEFT, padx=5)
+        
+        # Remote URL
+        url_frame = ttk.LabelFrame(config_tab, text="Remote Repository URL", padding="10")
+        url_frame.grid(row=3, column=0, sticky="ew", pady=5, padx=10)
+        
+        url_inner = ttk.Frame(url_frame)
+        url_inner.pack(fill=tk.X)
+        
+        ttk.Label(url_inner, text="URL:", font=("Arial", 10, "bold")).pack(side=tk.LEFT, padx=5)
+        self.remote_entry = ttk.Entry(url_inner, width=70, font=("Arial", 10))
+        self.remote_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=5)
+        
+        ttk.Button(url_inner, text="Generate URL", command=self.generate_url, width=15).pack(side=tk.LEFT, padx=5)
+        
+        # Action Buttons
+        action_frame = ttk.Frame(config_tab)
+        action_frame.grid(row=4, column=0, pady=15, padx=10)
+        
+        ttk.Button(action_frame, text="💾 Save Configuration", command=self.save_and_apply_config, 
+                  width=20).pack(side=tk.LEFT, padx=5)
+        ttk.Button(action_frame, text="🔄 Reload Configuration", command=self.reload_config, 
+                  width=20).pack(side=tk.LEFT, padx=5)
+        ttk.Button(action_frame, text="✓ Apply to Git", command=self.configure_git, 
+                  width=20).pack(side=tk.LEFT, padx=5)
+        
+        # Configuration Info
+        info_frame = ttk.LabelFrame(config_tab, text="Configuration Status", padding="10")
+        info_frame.grid(row=5, column=0, sticky="nsew", pady=5, padx=10)
+        
+        self.config_info_text = scrolledtext.ScrolledText(info_frame, height=8, width=100, font=("Consolas", 9))
+        self.config_info_text.pack(fill=tk.BOTH, expand=True)
+        
+        # Git Init Section (optional)
+        init_section = ttk.LabelFrame(config_tab, text="🆕 Initialize New Repository (Optional)", padding="10")
+        init_section.grid(row=6, column=0, sticky="ew", pady=5, padx=10)
+        
+        init_inner = ttk.Frame(init_section)
+        init_inner.pack(fill=tk.X)
+        
+        ttk.Label(init_inner, text="Default Branch:", font=("Arial", 10)).pack(side=tk.LEFT, padx=5)
+        self.default_branch_entry = ttk.Entry(init_inner, width=15, font=("Arial", 10))
+        self.default_branch_entry.insert(0, "main")
+        self.default_branch_entry.pack(side=tk.LEFT, padx=5)
+        
+        self.readme_var = tk.BooleanVar(value=True)
+        self.gitignore_var = tk.BooleanVar(value=True)
+        
+        ttk.Checkbutton(init_inner, text="Create README.md", variable=self.readme_var).pack(side=tk.LEFT, padx=10)
+        ttk.Checkbutton(init_inner, text="Create .gitignore", variable=self.gitignore_var).pack(side=tk.LEFT, padx=10)
+        
+        ttk.Button(init_inner, text="🚀 Initialize Repository", command=self.init_repository, width=20).pack(side=tk.LEFT, padx=10)
+        ttk.Button(init_inner, text="📥 Add Remote", command=self.add_remote, width=15).pack(side=tk.LEFT, padx=5)
+        
+        config_tab.columnconfigure(0, weight=1)
+        config_tab.rowconfigure(5, weight=1)
+        
     def create_main_tab(self):
         """Main automation tab"""
         main_frame = ttk.Frame(self.notebook)
-        self.notebook.add(main_frame, text="Main Automation")
+        self.notebook.add(main_frame, text="📤 Commit & Push")
         
         # Status section
         status_frame = ttk.LabelFrame(main_frame, text="Status", padding="10")
@@ -85,32 +202,19 @@ class EnhancedGitAutomationGUI:
         )
         auto_commit_check.grid(row=0, column=1, sticky=tk.E, padx=20)
         
-        # Git configuration section
-        config_frame = ttk.LabelFrame(main_frame, text="Git Configuration", padding="10")
-        config_frame.grid(row=1, column=0, columnspan=2, sticky="ew", pady=5)
+        # Current Configuration Display
+        current_config_frame = ttk.LabelFrame(main_frame, text="Current Configuration", padding="10")
+        current_config_frame.grid(row=1, column=0, columnspan=2, sticky="ew", pady=5)
         
-        ttk.Label(config_frame, text="Username:").grid(row=0, column=0, sticky=tk.W, pady=2)
-        self.username_entry = ttk.Entry(config_frame, width=30)
-        self.username_entry.grid(row=0, column=1, pady=2, padx=5)
-        
-        ttk.Label(config_frame, text="Email:").grid(row=0, column=2, sticky=tk.W, pady=2, padx=(20, 0))
-        self.email_entry = ttk.Entry(config_frame, width=30)
-        self.email_entry.grid(row=0, column=3, pady=2, padx=5)
-        
-        ttk.Label(config_frame, text="Token:").grid(row=1, column=0, sticky=tk.W, pady=2)
-        self.token_entry = ttk.Entry(config_frame, width=30, show="*")
-        self.token_entry.grid(row=1, column=1, pady=2, padx=5)
-        
-        ttk.Label(config_frame, text="Remote URL:").grid(row=1, column=2, sticky=tk.W, pady=2, padx=(20, 0))
-        self.remote_entry = ttk.Entry(config_frame, width=30)
-        self.remote_entry.grid(row=1, column=3, pady=2, padx=5)
-        
-        config_frame.columnconfigure(1, weight=1)
-        config_frame.columnconfigure(3, weight=1)
+        self.current_config_text = scrolledtext.ScrolledText(current_config_frame, height=6, width=100, 
+                                                             font=("Consolas", 9), state='disabled')
+        self.current_config_text.pack(fill=tk.BOTH, expand=True)
         
         # Control buttons
         button_frame = ttk.Frame(main_frame)
         button_frame.grid(row=2, column=0, columnspan=2, pady=10)
+        
+        ttk.Button(button_frame, text="🔄 Refresh Config", command=self.update_current_config_display).pack(side=tk.LEFT, padx=5)
         
         ttk.Button(button_frame, text="Check Environment", command=self.check_environment).pack(side=tk.LEFT, padx=5)
         ttk.Button(button_frame, text="Configure Git", command=self.configure_git).pack(side=tk.LEFT, padx=5)
@@ -130,129 +234,12 @@ class EnhancedGitAutomationGUI:
         main_frame.columnconfigure(0, weight=1)
         main_frame.rowconfigure(3, weight=1)
         
-    def create_folder_tab(self):
-        """Folder selection and management tab"""
-        folder_frame = ttk.Frame(self.notebook)
-        self.notebook.add(folder_frame, text="Folder Management")
-        
-        # Current folder display
-        current_frame = ttk.LabelFrame(folder_frame, text="Current Working Directory", padding="10")
-        current_frame.grid(row=0, column=0, columnspan=2, sticky="ew", pady=5)
-        
-        ttk.Entry(current_frame, textvariable=self.selected_folder, width=70).grid(row=0, column=0, sticky="ew", padx=5)
-        ttk.Button(current_frame, text="Browse", command=self.browse_folder).grid(row=0, column=1, padx=5)
-        ttk.Button(current_frame, text="Refresh", command=self.refresh_folder).grid(row=0, column=2, padx=5)
-        current_frame.columnconfigure(0, weight=1)
-        
-        # Folder history
-        history_frame = ttk.LabelFrame(folder_frame, text="Recent Folders", padding="10")
-        history_frame.grid(row=1, column=0, columnspan=2, sticky="ew", pady=5)
-        
-        self.folder_listbox = tk.Listbox(history_frame, height=8)
-        self.folder_listbox.grid(row=0, column=0, sticky="ew", padx=5, pady=5)
-        self.folder_listbox.bind('<Double-Button-1>', self.on_folder_double_click)
-        
-        history_scrollbar = ttk.Scrollbar(history_frame, orient="vertical", command=self.folder_listbox.yview)
-        history_scrollbar.grid(row=0, column=1, sticky="ns", pady=5)
-        self.folder_listbox.config(yscrollcommand=history_scrollbar.set)
-        
-        history_frame.columnconfigure(0, weight=1)
-        
-        # Folder operations
-        folder_ops_frame = ttk.Frame(folder_frame)
-        folder_ops_frame.grid(row=2, column=0, columnspan=2, pady=10)
-        
-        ttk.Button(folder_ops_frame, text="Add to History", command=self.add_folder_to_history).pack(side=tk.LEFT, padx=5)
-        ttk.Button(folder_ops_frame, text="Clear History", command=self.clear_folder_history).pack(side=tk.LEFT, padx=5)
-        ttk.Button(folder_ops_frame, text="Open in Explorer", command=self.open_in_explorer).pack(side=tk.LEFT, padx=5)
-        
-        # Folder info
-        info_frame = ttk.LabelFrame(folder_frame, text="Folder Information", padding="10")
-        info_frame.grid(row=3, column=0, columnspan=2, sticky="ew", pady=5)
-        
-        self.folder_info_text = scrolledtext.ScrolledText(info_frame, height=10, width=100)
-        self.folder_info_text.grid(row=0, column=0, sticky="nsew")
-        info_frame.columnconfigure(0, weight=1)
-        info_frame.rowconfigure(0, weight=1)
-        
-        folder_frame.columnconfigure(0, weight=1)
-        folder_frame.rowconfigure(3, weight=1)
-        
-    def create_init_tab(self):
-        """Git initialization tab"""
-        init_frame = ttk.Frame(self.notebook)
-        self.notebook.add(init_frame, text="Git Init")
-        
-        # Repository settings
-        repo_settings_frame = ttk.LabelFrame(init_frame, text="Repository Settings", padding="10")
-        repo_settings_frame.grid(row=0, column=0, sticky="ew", pady=5)
-        
-        ttk.Label(repo_settings_frame, text="Repository Name:").grid(row=0, column=0, sticky=tk.W, pady=2)
-        self.repo_name_entry = ttk.Entry(repo_settings_frame, width=40)
-        self.repo_name_entry.grid(row=0, column=1, pady=2, padx=5)
-        
-        ttk.Label(repo_settings_frame, text="Default Branch:").grid(row=1, column=0, sticky=tk.W, pady=2)
-        self.default_branch_entry = ttk.Entry(repo_settings_frame, width=40)
-        self.default_branch_entry.insert(0, "main")
-        self.default_branch_entry.grid(row=1, column=1, pady=2, padx=5)
-        
-        ttk.Label(repo_settings_frame, text="Initialize with:").grid(row=2, column=0, sticky=tk.W, pady=2)
-        
-        self.init_options_frame = ttk.Frame(repo_settings_frame)
-        self.init_options_frame.grid(row=2, column=1, sticky=tk.W, pady=2)
-        
-        self.readme_var = tk.BooleanVar(value=True)
-        self.gitignore_var = tk.BooleanVar(value=True)
-        self.license_var = tk.BooleanVar(value=False)
-        
-        ttk.Checkbutton(self.init_options_frame, text="README.md", variable=self.readme_var).pack(side=tk.LEFT, padx=5)
-        ttk.Checkbutton(self.init_options_frame, text=".gitignore", variable=self.gitignore_var).pack(side=tk.LEFT, padx=5)
-        ttk.Checkbutton(self.init_options_frame, text="LICENSE", variable=self.license_var).pack(side=tk.LEFT, padx=5)
-        
-        repo_settings_frame.columnconfigure(1, weight=1)
-        
-        # Remote repository setup
-        remote_frame = ttk.LabelFrame(init_frame, text="Remote Repository", padding="10")
-        remote_frame.grid(row=1, column=0, sticky="ew", pady=5)
-        
-        ttk.Label(remote_frame, text="Remote Name:").grid(row=0, column=0, sticky=tk.W, pady=2)
-        self.remote_name_entry = ttk.Entry(remote_frame, width=40)
-        self.remote_name_entry.insert(0, "origin")
-        self.remote_name_entry.grid(row=0, column=1, pady=2, padx=5)
-        
-        ttk.Label(remote_frame, text="Remote URL:").grid(row=1, column=0, sticky=tk.W, pady=2)
-        self.remote_url_entry = ttk.Entry(remote_frame, width=60)
-        self.remote_url_entry.grid(row=1, column=1, columnspan=2, pady=2, padx=5, sticky="ew")
-        
-        ttk.Button(remote_frame, text="Generate URL", command=self.generate_remote_url).grid(row=1, column=3, padx=5)
-        
-        remote_frame.columnconfigure(1, weight=1)
-        remote_frame.columnconfigure(2, weight=1)
-        
-        # Initialization buttons
-        init_button_frame = ttk.Frame(init_frame)
-        init_button_frame.grid(row=2, column=0, pady=10)
-        
-        ttk.Button(init_button_frame, text="Initialize Repository", command=self.init_repository).pack(side=tk.LEFT, padx=5)
-        ttk.Button(init_button_frame, text="Add Remote", command=self.add_remote).pack(side=tk.LEFT, padx=5)
-        ttk.Button(init_button_frame, text="Clone Repository", command=self.clone_repository).pack(side=tk.LEFT, padx=5)
-        
-        # Init log
-        init_log_frame = ttk.LabelFrame(init_frame, text="Initialization Log", padding="10")
-        init_log_frame.grid(row=3, column=0, sticky="nsew", pady=5)
-        
-        self.init_log_text = scrolledtext.ScrolledText(init_log_frame, height=15, width=100)
-        self.init_log_text.grid(row=0, column=0, sticky="nsew")
-        init_log_frame.columnconfigure(0, weight=1)
-        init_log_frame.rowconfigure(0, weight=1)
-        
-        init_frame.columnconfigure(0, weight=1)
-        init_frame.rowconfigure(3, weight=1)
+
         
     def create_restore_tab(self):
         """Git restore functionality tab"""
         restore_frame = ttk.Frame(self.notebook)
-        self.notebook.add(restore_frame, text="Git Restore")
+        self.notebook.add(restore_frame, text="↩️ Git Restore")
         
         # File status section
         status_frame = ttk.LabelFrame(restore_frame, text="File Status", padding="10")
@@ -385,18 +372,18 @@ class EnhancedGitAutomationGUI:
         try:
             current_dir = os.getcwd()
             self.selected_folder.set(current_dir)
-            self.update_folder_info()
-            self.log(f"Current directory: {current_dir}", "folder")
+            self.log_config(f"Current directory: {current_dir}")
         except Exception as e:
-            self.log(f"Failed to detect current folder: {str(e)}", "folder")
+            self.log_config(f"Failed to detect current folder: {str(e)}")
         
     def browse_folder(self):
         """Browse for folder"""
         folder = filedialog.askdirectory(initialdir=self.selected_folder.get())
         if folder:
             self.selected_folder.set(folder)
-            self.update_folder_info()
-            self.log(f"Selected folder: {folder}", "folder")
+            self.log_config(f"Selected folder: {folder}")
+            self.save_config()
+            self.update_current_config_display()
             
     def refresh_folder(self):
         """Refresh current folder information"""
@@ -675,26 +662,26 @@ class EnhancedGitAutomationGUI:
     def init_repository(self):
         """Initialize git repository"""
         work_dir = self.selected_folder.get()
-        repo_name = self.repo_name_entry.get().strip()
+        repo_name = self.repo_name_var.get().strip()
         default_branch = self.default_branch_entry.get().strip()
         
         if not work_dir or not os.path.exists(work_dir):
             messagebox.showerror("Error", "Please select a valid folder")
             return
             
-        self.log("=== Initializing Repository ===", "init")
+        self.log_config("=== Initializing Repository ===")
         
         # Initialize git repository
-        success, _, _ = self.run_command("git init", "Initialize repository", work_dir, "init")
+        success, _, _ = self.run_command("git init", "Initialize repository", work_dir, "main")
         if not success:
-            self.log("Failed to initialize repository", "init")
+            self.log_config("Failed to initialize repository")
             return
             
         # Set default branch name
         if default_branch:
-            success, _, _ = self.run_command(f"git branch -M {default_branch}", "Set default branch", work_dir, "init")
+            success, _, _ = self.run_command(f"git branch -M {default_branch}", "Set default branch", work_dir, "main")
             if success:
-                self.log(f"Default branch set to: {default_branch}", "init")
+                self.log_config(f"Default branch set to: {default_branch}")
                 
         # Create README.md if requested
         if self.readme_var.get():
@@ -705,9 +692,9 @@ class EnhancedGitAutomationGUI:
             try:
                 with open(readme_path, 'w', encoding='utf-8') as f:
                     f.write(readme_content)
-                self.log("Created README.md", "init")
+                self.log_config("Created README.md")
             except Exception as e:
-                self.log(f"Failed to create README.md: {str(e)}", "init")
+                self.log_config(f"Failed to create README.md: {str(e)}")
                 
         # Create .gitignore if requested
         if self.gitignore_var.get():
@@ -753,72 +740,52 @@ Thumbs.db
             try:
                 with open(gitignore_path, 'w', encoding='utf-8') as f:
                     f.write(gitignore_content)
-                self.log("Created .gitignore", "init")
+                self.log_config("Created .gitignore")
             except Exception as e:
-                self.log(f"Failed to create .gitignore: {str(e)}", "init")
-                
-        # Create LICENSE if requested
-        if self.license_var.get():
-            license_content = """MIT License
-
-Copyright (c) """ + str(datetime.now().year) + """
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-"""
-            
-            license_path = os.path.join(work_dir, "LICENSE")
-            try:
-                with open(license_path, 'w', encoding='utf-8') as f:
-                    f.write(license_content)
-                self.log("Created LICENSE", "init")
-            except Exception as e:
-                self.log(f"Failed to create LICENSE: {str(e)}", "init")
+                self.log_config(f"Failed to create .gitignore: {str(e)}")
                 
         # Initial commit
-        success, _, _ = self.run_command("git add .", "Add files", work_dir, "init")
+        success, _, _ = self.run_command("git add .", "Add files", work_dir, "main")
         if success:
-            success, _, _ = self.run_command('git commit -m "Initial commit"', "Initial commit", work_dir, "init")
+            success, _, _ = self.run_command('git commit -m "Initial commit"', "Initial commit", work_dir, "main")
             if success:
-                self.log("Initial commit created", "init")
+                self.log_config("Initial commit created")
                 
-        self.log("=== Repository Initialization Complete ===", "init")
+        self.log_config("=== Repository Initialization Complete ===")
         messagebox.showinfo("Success", "Repository initialized successfully!")
         
     def add_remote(self):
         """Add remote repository"""
         work_dir = self.selected_folder.get()
-        remote_name = self.remote_name_entry.get().strip()
-        remote_url = self.remote_url_entry.get().strip()
+        remote_name = "origin"
+        remote_url = self.remote_entry.get().strip()
         
-        if not remote_name or not remote_url:
-            messagebox.showerror("Error", "Please enter remote name and URL")
+        if not remote_url:
+            messagebox.showerror("Error", "Please enter or generate remote URL first")
             return
             
-        self.log(f"=== Adding Remote: {remote_name} ===", "init")
+        self.log_config(f"=== Adding Remote: {remote_name} ===")
         
-        success, _, _ = self.run_command(f"git remote add {remote_name} {remote_url}", "Add remote", work_dir, "init")
-        if success:
-            self.log(f"Remote '{remote_name}' added successfully", "init")
-            messagebox.showinfo("Success", f"Remote '{remote_name}' added successfully!")
+        # Check if remote already exists
+        success, stdout, _ = self.run_command("git remote", "Check remotes", work_dir, "main")
+        if success and remote_name in stdout:
+            # Remote exists, update it
+            success, _, _ = self.run_command(f"git remote set-url {remote_name} {remote_url}", "Update remote", work_dir, "main")
+            if success:
+                self.log_config(f"Remote '{remote_name}' updated successfully")
+                messagebox.showinfo("Success", f"Remote '{remote_name}' updated successfully!")
+            else:
+                self.log_config(f"Failed to update remote '{remote_name}'")
+                messagebox.showerror("Error", f"Failed to update remote '{remote_name}'")
         else:
-            self.log(f"Failed to add remote '{remote_name}'", "init")
-            messagebox.showerror("Error", f"Failed to add remote '{remote_name}'")
+            # Remote doesn't exist, add it
+            success, _, _ = self.run_command(f"git remote add {remote_name} {remote_url}", "Add remote", work_dir, "main")
+            if success:
+                self.log_config(f"Remote '{remote_name}' added successfully")
+                messagebox.showinfo("Success", f"Remote '{remote_name}' added successfully!")
+            else:
+                self.log_config(f"Failed to add remote '{remote_name}'")
+                messagebox.showerror("Error", f"Failed to add remote '{remote_name}'")
             
     def clone_repository(self):
         """Clone repository"""
@@ -839,20 +806,103 @@ SOFTWARE.
             self.log("Failed to clone repository", "init")
             messagebox.showerror("Error", "Failed to clone repository")
             
-    def generate_remote_url(self):
-        """Generate remote URL based on platform and user info"""
-        username = self.username_entry.get().strip()
-        repo_name = self.repo_name_entry.get().strip()
+    def save_and_apply_config(self):
+        """Save and apply configuration"""
+        self.save_config()
+        self.update_current_config_display()
+        self.log_config("Configuration saved successfully!")
+        messagebox.showinfo("Success", "Configuration saved successfully!")
         
-        if not username or not repo_name:
-            messagebox.showerror("Error", "Please enter username and repository name")
+    def reload_config(self):
+        """Reload configuration from file"""
+        # Clear current entries
+        self.username_entry.delete(0, tk.END)
+        self.email_entry.delete(0, tk.END)
+        self.token_entry.delete(0, tk.END)
+        self.remote_entry.delete(0, tk.END)
+        
+        # Reload
+        self.load_config()
+        self.update_current_config_display()
+        self.log_config("Configuration reloaded from file")
+        messagebox.showinfo("Success", "Configuration reloaded successfully!")
+        
+    def update_current_config_display(self):
+        """Update current configuration display in main tab"""
+        if not hasattr(self, 'current_config_text'):
             return
             
-        # Simple GitHub URL generation
-        url = f"https://github.com/{username}/{repo_name}.git"
-        self.remote_url_entry.delete(0, tk.END)
-        self.remote_url_entry.insert(0, url)
-        self.log(f"Generated URL: {url}", "init")
+        self.current_config_text.config(state='normal')
+        self.current_config_text.delete(1.0, tk.END)
+        
+        config_info = []
+        config_info.append(f"Platform:       {self.platform_var.get()}")
+        config_info.append(f"Repository:     {self.repo_name_var.get()}")
+        config_info.append(f"Username:       {self.username_entry.get()}")
+        config_info.append(f"Email:          {self.email_entry.get()}")
+        config_info.append(f"Token:          {'*' * len(self.token_entry.get()) if self.token_entry.get() else '(not set)'}")
+        config_info.append(f"Remote URL:     {self.remote_entry.get()}")
+        config_info.append(f"Working Dir:    {self.selected_folder.get()}")
+        
+        self.current_config_text.insert(tk.END, '\n'.join(config_info))
+        self.current_config_text.config(state='disabled')
+        
+    def log_config(self, msg):
+        """Log message to config info text"""
+        if not hasattr(self, 'config_info_text'):
+            return
+            
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        self.config_info_text.insert(tk.END, f"[{timestamp}] {msg}\n")
+        self.config_info_text.see(tk.END)
+        self.root.update()
+        
+    def on_platform_change(self, event=None):
+        """Handle platform selection change"""
+        platform = self.platform_var.get()
+        self.log_config(f"Platform changed to: {platform}")
+        self.save_config()
+        self.update_current_config_display()
+        
+    def toggle_token(self):
+        """Toggle token visibility"""
+        if self.token_entry.cget('show') == '*':
+            self.token_entry.config(show='')
+        else:
+            self.token_entry.config(show='*')
+            
+    def generate_url(self):
+        """Generate remote URL based on platform, username and repository"""
+        username = self.username_entry.get().strip()
+        repo_name = self.repo_name_var.get().strip()
+        platform = self.platform_var.get()
+        
+        if not username:
+            messagebox.showerror("Error", "Please enter username")
+            return
+            
+        if not repo_name:
+            messagebox.showerror("Error", "Please enter repository name")
+            return
+            
+        # Generate URL based on platform
+        if platform == "GitHub":
+            url = f"https://github.com/{username}/{repo_name}.git"
+        elif platform == "Gitee":
+            url = f"https://gitee.com/{username}/{repo_name}.git"
+        else:
+            messagebox.showerror("Error", "Unknown platform")
+            return
+            
+        self.remote_entry.delete(0, tk.END)
+        self.remote_entry.insert(0, url)
+        self.log_config(f"Generated {platform} URL: {url}")
+        self.update_current_config_display()
+        messagebox.showinfo("Success", f"Generated {platform} URL successfully!")
+        
+    def generate_remote_url(self):
+        """Generate remote URL (compatibility method)"""
+        self.generate_url()
         
     def refresh_file_status(self):
         """Refresh file status in restore tab"""
@@ -1041,6 +1091,8 @@ SOFTWARE.
             'token': self.token_entry.get(),
             'remote_url': self.remote_entry.get(),
             'remote_name': 'origin',
+            'platform': self.platform_var.get(),
+            'repository': self.repo_name_var.get(),
             'last_folder': self.selected_folder.get(),
             'folder_history': self.folder_history,
             'auto_commit': self.auto_commit_enabled.get()
@@ -1064,6 +1116,8 @@ SOFTWARE.
                 self.email_entry.insert(0, config.get('email', ''))
                 self.token_entry.insert(0, config.get('token', ''))
                 self.remote_entry.insert(0, config.get('remote_url', ''))
+                self.platform_var.set(config.get('platform', 'GitHub'))
+                self.repo_name_var.set(config.get('repository', ''))
                 self.selected_folder.set(config.get('last_folder', ''))
                 self.folder_history = config.get('folder_history', [])
                 self.auto_commit_enabled.set(config.get('auto_commit', True))

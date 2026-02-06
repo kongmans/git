@@ -1,10 +1,12 @@
 {
   "username": "kongman",
-  "email": "",
+  "email": "kongman@petalmail.com",
   "token": "",
-  "remote_url": "",
+  "remote_url": "https://gitee.com/kongman/doc.git",
   "remote_name": "origin",
-  "last_folder": "D:/doc",
+  "platform": "Gitee",
+  "repository": "doc",
+  "last_folder": "D:\\opencode\\git",
   "folder_history": [],
   "auto_commit": true
 }
