@@ -32,7 +32,7 @@ class GitUploaderGUI:
     def setup_ui(self):
         # 主框架
         main_frame = ttk.Frame(self.root, padding="10")
-        main_frame.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        main_frame.grid(row=0, column=0, sticky="nsew")
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(0, weight=1)
         
@@ -43,7 +43,7 @@ class GitUploaderGUI:
         
         # 平台选择
         platform_frame = ttk.LabelFrame(main_frame, text="平台选择", padding="10")
-        platform_frame.grid(row=1, column=0, columnspan=3, sticky=(tk.W, tk.E), pady=5)
+        platform_frame.grid(row=1, column=0, columnspan=3, sticky="ew", pady=5)
         
         github_radio = ttk.Radiobutton(platform_frame, text="GitHub", variable=self.platform_var, 
                        value="GitHub", command=self.save_config)
@@ -54,7 +54,7 @@ class GitUploaderGUI:
         
         # 认证方式选择
         auth_frame = ttk.LabelFrame(main_frame, text="认证方式", padding="10")
-        auth_frame.grid(row=2, column=0, columnspan=3, sticky=(tk.W, tk.E), pady=5)
+        auth_frame.grid(row=2, column=0, columnspan=3, sticky="ew", pady=5)
         
         token_radio = ttk.Radiobutton(auth_frame, text="访问令牌 (HTTPS)", variable=self.auth_method_var, 
                       value="Token", command=self.on_auth_method_change)
@@ -67,7 +67,7 @@ class GitUploaderGUI:
         
         # 仓库配置
         repo_frame = ttk.LabelFrame(main_frame, text="仓库配置", padding="10")
-        repo_frame.grid(row=3, column=0, columnspan=3, sticky=(tk.W, tk.E), pady=5)
+        repo_frame.grid(row=3, column=0, columnspan=3, sticky="ew", pady=5)
         
         ttk.Label(repo_frame, text="用户名:").grid(row=0, column=0, sticky=tk.W, pady=2)
         ttk.Entry(repo_frame, textvariable=self.username_var, width=30).grid(row=0, column=1, pady=2)
@@ -85,27 +85,27 @@ class GitUploaderGUI:
         
 # 本地路径
         path_frame = ttk.LabelFrame(main_frame, text="本地项目路径", padding="10")
-        path_frame.grid(row=4, column=0, columnspan=3, sticky=(tk.W, tk.E), pady=5)
+        path_frame.grid(row=4, column=0, columnspan=3, sticky="ew", pady=5)
         
-        ttk.Entry(path_frame, textvariable=self.local_path_var, width=50).grid(row=0, column=0, sticky=(tk.W, tk.E))
+        ttk.Entry(path_frame, textvariable=self.local_path_var, width=50).grid(row=0, column=0, sticky="ew")
         ttk.Button(path_frame, text="浏览", command=self.browse_folder).grid(row=0, column=1, padx=5)
         path_frame.columnconfigure(0, weight=1)
         
         # 提交信息
         commit_frame = ttk.LabelFrame(main_frame, text="提交信息", padding="10")
-        commit_frame.grid(row=5, column=0, columnspan=3, sticky=(tk.W, tk.E), pady=5)
+        commit_frame.grid(row=5, column=0, columnspan=3, sticky="ew", pady=5)
         
         ttk.Label(commit_frame, text="提交信息:").grid(row=0, column=0, sticky=tk.W, pady=2)
-        ttk.Entry(commit_frame, textvariable=self.commit_msg_var, width=50).grid(row=0, column=0, sticky=(tk.W, tk.E), pady=2)
+        ttk.Entry(commit_frame, textvariable=self.commit_msg_var, width=50).grid(row=0, column=0, sticky="ew", pady=2)
         commit_frame.columnconfigure(0, weight=1)
         
         # 远程仓库管理
         remote_frame = ttk.LabelFrame(main_frame, text="远程仓库管理", padding="10")
-        remote_frame.grid(row=6, column=0, columnspan=3, sticky=(tk.W, tk.E), pady=5)
+        remote_frame.grid(row=6, column=0, columnspan=3, sticky="ew", pady=5)
         
         ttk.Label(remote_frame, text="选择远程仓库:").grid(row=0, column=0, sticky=tk.W, pady=2)
         self.remote_combo = ttk.Combobox(remote_frame, textvariable=self.remote_var, width=40, state="readonly")
-        self.remote_combo.grid(row=0, column=1, sticky=(tk.W, tk.E), pady=2, padx=5)
+        self.remote_combo.grid(row=0, column=1, sticky="ew", pady=2, padx=5)
         
         ttk.Button(remote_frame, text="刷新", command=self.load_remotes, width=8).grid(row=0, column=2, padx=5)
         ttk.Button(remote_frame, text="添加远程", command=self.add_remote, width=10).grid(row=0, column=3, padx=5)
@@ -113,14 +113,6 @@ class GitUploaderGUI:
         ttk.Button(remote_frame, text="编辑URL", command=self.edit_remote_url, width=10).grid(row=0, column=5, padx=5)
         ttk.Button(remote_frame, text="删除远程", command=self.remove_remote, width=10).grid(row=0, column=6, padx=5)
         remote_frame.columnconfigure(1, weight=1)
-        
-        # 提交信息
-        commit_frame = ttk.LabelFrame(main_frame, text="提交信息", padding="10")
-        commit_frame.grid(row=5, column=0, columnspan=3, sticky=(tk.W, tk.E), pady=5)
-        
-        ttk.Label(commit_frame, text="提交信息:").grid(row=0, column=0, sticky=tk.W, pady=2)
-        ttk.Entry(commit_frame, textvariable=self.commit_msg_var, width=50).grid(row=0, column=0, sticky=(tk.W, tk.E), pady=2)
-        commit_frame.columnconfigure(0, weight=1)
         
         # 操作按钮
         button_frame = ttk.Frame(main_frame)
@@ -134,12 +126,12 @@ class GitUploaderGUI:
         
         # 输出日志
         log_frame = ttk.LabelFrame(main_frame, text="操作日志", padding="10")
-        log_frame.grid(row=8, column=0, columnspan=3, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
+        log_frame.grid(row=8, column=0, columnspan=3, sticky="nsew", pady=5)
         log_frame.columnconfigure(0, weight=1)
         log_frame.rowconfigure(0, weight=1)
         
         self.log_text = scrolledtext.ScrolledText(log_frame, height=15, width=80)
-        self.log_text.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        self.log_text.grid(row=0, column=0, sticky="nsew")
         
         main_frame.columnconfigure(1, weight=1)
         main_frame.rowconfigure(8, weight=1)
@@ -306,7 +298,7 @@ Gitee访问令牌获取:
         
         url_var = tk.StringVar(value=current_url)
         url_entry = ttk.Entry(dialog, textvariable=url_var, width=60)
-        url_entry.grid(row=1, column=1, padx=10, pady=5, sticky=(tk.W, tk.E))
+        url_entry.grid(row=1, column=1, padx=10, pady=5, sticky="ew")
         
         # 按钮
         button_frame = ttk.Frame(dialog)
@@ -453,7 +445,7 @@ Gitee访问令牌获取:
         
         name_var = tk.StringVar(value=old_name)
         name_entry = ttk.Entry(dialog, textvariable=name_var, width=30)
-        name_entry.grid(row=1, column=1, padx=10, pady=5, sticky=(tk.W, tk.E))
+        name_entry.grid(row=1, column=1, padx=10, pady=5, sticky="ew")
         
         # 按钮
         button_frame = ttk.Frame(dialog)
