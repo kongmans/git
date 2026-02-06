@@ -32,7 +32,8 @@ class EnhancedGitAutomationGUI:
             'username': '',
             'email': '',
             'token': '',
-            'remote_url': ''
+            'remote_url': '',
+            'remote_name': 'origin'
         }
         
         self.setup_ui()
@@ -352,27 +353,23 @@ class EnhancedGitAutomationGUI:
         try:
             self.log(f"Running: {command}", log_type)
             
-            if work_dir:
-                result = subprocess.run(
-                    command, 
-                    shell=True, 
-                    cwd=work_dir,
-                    capture_output=True, 
-                    text=True, 
-                    timeout=30
-                )
-            else:
-                result = subprocess.run(
-                    command, 
-                    shell=True, 
-                    capture_output=True, 
-                    text=True, 
-                    timeout=30
-                )
+            # Use work_dir if provided, otherwise use selected folder
+            exec_dir = work_dir if work_dir else self.selected_folder.get()
+            
+            result = subprocess.run(
+                command, 
+                shell=True, 
+                cwd=exec_dir if exec_dir and os.path.exists(exec_dir) else None,
+                capture_output=True, 
+                text=True, 
+                timeout=60,  # Increased timeout for slower operations
+                encoding='utf-8',
+                errors='ignore'  # Handle encoding errors gracefully
+            )
             
             if result.stdout:
                 self.log(f"Output: {result.stdout.strip()}", log_type)
-            if result.stderr:
+            if result.stderr and result.returncode != 0:
                 self.log(f"Error: {result.stderr.strip()}", log_type)
                 
             return result.returncode == 0, result.stdout, result.stderr
@@ -385,9 +382,13 @@ class EnhancedGitAutomationGUI:
             
     def auto_detect_current_folder(self):
         """Auto-detect and set current folder"""
-        current_dir = os.getcwd()
-        self.selected_folder.set(current_dir)
-        self.update_folder_info()
+        try:
+            current_dir = os.getcwd()
+            self.selected_folder.set(current_dir)
+            self.update_folder_info()
+            self.log(f"Current directory: {current_dir}", "folder")
+        except Exception as e:
+            self.log(f"Failed to detect current folder: {str(e)}", "folder")
         
     def browse_folder(self):
         """Browse for folder"""
@@ -560,6 +561,11 @@ class EnhancedGitAutomationGUI:
         
         work_dir = self.selected_folder.get()
         
+        if not work_dir or not os.path.exists(work_dir):
+            messagebox.showerror("Error", "Please select a valid folder")
+            self.status_var.set("Invalid folder")
+            return
+        
         # Add all changes
         success, _, stderr = self.run_command("git add .", "Add all changes", work_dir)
         if not success:
@@ -572,15 +578,17 @@ class EnhancedGitAutomationGUI:
         if not success or not stdout.strip():
             self.log("No changes to commit")
             self.status_var.set("No changes to commit")
+            messagebox.showinfo("Info", "No changes to commit")
             return
             
         # Create commit with timestamp
         commit_message = f"Auto commit: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
         success, _, stderr = self.run_command(f'git commit -m "{commit_message}"', "Create commit", work_dir)
         if not success:
-            if "nothing to commit" in stderr:
+            if "nothing to commit" in stderr.lower():
                 self.log("Nothing to commit")
                 self.status_var.set("No changes to commit")
+                messagebox.showinfo("Info", "No changes to commit")
                 return
             self.status_var.set("Failed to commit")
             messagebox.showerror("Error", f"Failed to commit: {stderr}")
@@ -588,11 +596,29 @@ class EnhancedGitAutomationGUI:
             
         self.log(f"Created commit: {commit_message}")
         
-        # Push to remote
-        success, _, stderr = self.run_command("git push", "Push to remote", work_dir)
+        # Check if remote exists before pushing
+        success, stdout, _ = self.run_command("git remote", "Check remotes", work_dir)
+        if not success or not stdout.strip():
+            self.status_var.set("Commit created (no remote)")
+            messagebox.showwarning("Warning", "No remote repository configured. Commit created but not pushed.")
+            self.log("=== Commit Complete (No Remote) ===")
+            return
+            
+        # Try to push to remote (handle different remote names)
+        remote_name = "origin"  # Default remote name
+        if stdout.strip():
+            # Get first remote name from output
+            remotes = stdout.strip().split('\n')
+            remote_name = remotes[0].strip()
+        
+        # Get current branch
+        success, branch_output, _ = self.run_command("git branch --show-current", "Get current branch", work_dir)
+        current_branch = branch_output.strip() if success and branch_output else "main"
+            
+        success, _, stderr = self.run_command(f"git push {remote_name} {current_branch}", f"Push to {remote_name}", work_dir)
         if not success:
             self.status_var.set("Failed to push")
-            messagebox.showerror("Error", f"Failed to push: {stderr}")
+            messagebox.showerror("Error", f"Failed to push to {remote_name}: {stderr}")
             return
             
         self.status_var.set("Successfully pushed!")
@@ -1014,6 +1040,7 @@ SOFTWARE.
             'email': self.email_entry.get(),
             'token': self.token_entry.get(),
             'remote_url': self.remote_entry.get(),
+            'remote_name': 'origin',
             'last_folder': self.selected_folder.get(),
             'folder_history': self.folder_history,
             'auto_commit': self.auto_commit_enabled.get()
