@@ -1,2 +1,12 @@
+# Enhanced Git Automation Tool - Requirements
 pyinstaller==5.13.2
-tkinter-tooltip==2.1.0
+
+# Note: The tool uses only Python standard library modules
+# tkinter is included with Python installation
+# No additional dependencies required for core functionality
+
+# Optional dependencies for future enhancements:
+# tkinter-tooltip==2.1.0  # For enhanced UI tooltips
+# pillow>=9.0.0          # For image handling
+# requests>=2.28.0       # For API calls to GitHub/Gitee
+# psutil>=5.9.0          # For system information
