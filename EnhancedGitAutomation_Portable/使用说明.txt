@@ -1,0 +1,155 @@
+# Enhanced Git Automation Tool - 使用说明
+
+## 快速开始
+
+1. 双击 `EnhancedGitAutomation.exe` 启动程序
+2. 无需安装 - 直接从此文件夹运行
+
+## 主要功能
+
+### ⚙️ Configuration（配置中心）
+- 选择工作目录
+- 选择平台（GitHub/Gitee）
+- 设置用户信息（用户名、邮箱、Token）
+- 生成远程仓库 URL
+- 初始化新仓库（可选）
+
+### 📤 Commit & Push（提交推送）
+- 查看当前配置
+- 检查 Git 环境
+- 提交并推送代码
+- 启动自动模式（每 30 秒自动提交）
+
+### ↩️ Git Restore（文件恢复）
+- 查看文件状态
+- 恢复选定文件
+- 丢弃所有更改
+- 取消暂存
+
+## 使用流程
+
+### 首次使用
+
+1. **打开程序**
+   - 双击 EnhancedGitAutomation.exe
+
+2. **配置信息**（在 Configuration 标签页）
+   - 选择工作目录
+   - 选择平台：GitHub 或 Gitee
+   - 填写用户名和邮箱
+   - 填写 Token（访问令牌）
+   - 填写仓库名称
+   - 点击 "Generate URL" 生成远程 URL
+   - 点击 "💾 Save Configuration" 保存配置
+
+3. **初始化仓库**（如果是新项目）
+   - 在 "Initialize New Repository" 区域
+   - 设置默认分支名称（默认：main）
+   - 勾选需要创建的文件（README.md、.gitignore）
+   - 点击 "🚀 Initialize Repository"
+   - 点击 "📥 Add Remote" 添加远程仓库
+
+4. **开始使用**
+   - 切换到 "📤 Commit & Push" 标签页
+   - 点击 "Commit & Push" 提交代码
+
+### 日常使用
+
+1. 打开程序（自动加载配置）
+2. 切换到 "📤 Commit & Push"
+3. 点击 "Commit & Push" 完成提交
+
+### 自动模式
+
+1. 切换到 "📤 Commit & Push"
+2. 点击 "Start Auto Mode"
+3. 程序每 30 秒自动检查并提交更改
+4. 完成后点击 "Stop Auto Mode"
+
+## 获取 Token
+
+### GitHub Token
+1. 登录 GitHub
+2. Settings → Developer settings → Personal access tokens → Tokens (classic)
+3. Generate new token
+4. 选择权限：repo（完整仓库访问权限）
+5. 复制生成的 token
+
+### Gitee Token
+1. 登录 Gitee
+2. 设置 → 安全设置 → 私人令牌
+3. 生成新令牌
+4. 选择权限：projects（项目权限）
+5. 复制生成的令牌
+
+## 配置文件
+
+程序会在同一目录下创建 `enhanced_git_config.json` 配置文件，包含：
+- 用户名和邮箱
+- Token（访问令牌）
+- 远程仓库 URL
+- 平台选择
+- 最后使用的文件夹
+
+配置会自动保存，下次启动时自动加载。
+
+## 系统要求
+
+- Windows 10 或更高版本
+- 必须安装 Git 并配置好环境变量
+- 确保可以在命令行中运行：git --version
+
+## 故障排除
+
+### 程序无法启动
+- 确保已安装 Git
+- 检查 Git 是否在 PATH 环境变量中
+- 尝试在命令行运行：git --version
+
+### 推送失败
+- 检查 Token 是否正确
+- 确保远程仓库已在平台上创建
+- 检查网络连接
+
+### 配置丢失
+- 检查是否有 enhanced_git_config.json 文件
+- 如果文件损坏，删除后重新配置
+
+## 注意事项
+
+1. **Token 安全**
+   - Token 具有完整的仓库访问权限
+   - 不要分享给他人
+   - 不要上传到公开仓库
+   - 定期更新 Token
+
+2. **工作目录**
+   - 确保选择正确的项目文件夹
+   - 初始化前确认文件夹状态
+
+3. **自动模式**
+   - 适合长时间工作
+   - 记得停止以节省资源
+   - 每 30 秒检查一次更改
+
+4. **配置备份**
+   - 定期备份 enhanced_git_config.json
+   - 可以在多台电脑间同步
+
+## 版本信息
+
+- 版本：Enhanced Git Automation Tool
+- 打包日期：2026-02-06
+- 支持平台：GitHub、Gitee
+
+## 技术支持
+
+如有问题，请检查：
+1. Git 是否正确安装
+2. Token 是否有效
+3. 网络连接是否正常
+4. 远程仓库是否存在
+
+---
+
+祝使用愉快！🚀
